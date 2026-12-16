@@ -1,0 +1,23 @@
+# Local builds, rollback releases and notes stay off the public branch.
+/*.zip
+/Rollback/
+/*.md
+!/README.md
+/*.png
+/build icons.sh
+
+# Publish only the self-contained tests. Browser harnesses use local resources.
+/tests/*
+!/tests/controls.mjs
+!/tests/rules.mjs
+
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+*.pem
+*.key
+*.crx
+__pycache__/
+node_modules/
