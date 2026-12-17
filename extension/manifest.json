@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Faceless",
-  "version": "2.1.2",
+  "version": "2.2.1",
   "minimum_chrome_version": "121",
-  "description": "Hide solo presenters on YouTube with earlier footage from the same video or a black screen. Keep the original audio.",
+  "description": "Replace solo YouTube presenters with earlier footage and dim the player or whole page. Audio continues. No clips saved to disk.",
   "permissions": [
     "storage",
     "contextMenus"
@@ -40,7 +40,8 @@
       "js": [
         "policy.js",
         "replay.js",
-        "content.js"
+        "content.js",
+        "night.js"
       ],
       "run_at": "document_idle"
     }

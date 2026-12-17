@@ -6,9 +6,11 @@
 
 For example, when an analyst cuts away from a play to explain it, you can watch the play again while listening to the explanation. Faceless also works outside sports. It looks for a person facing the camera, without trying to identify them or understand the commentary.
 
+**Watching at night?** Right-click the icon and choose **Toggle dimming** to start at half brightness on first use. Toggle it with **Ctrl+Shift+X** on Windows or **Cmd+Shift+X** on Mac. Choose **Switch player / page** to dim the entire YouTube watch page. [See all dimming controls](#night-dimming).
+
 **[Download Faceless for Chrome](https://github.com/jeffersonmoss/Faceless-YouTube/releases/latest/download/Faceless-for-Chrome.zip)** · [Installation](#install-on-windows-or-mac) · [Channel settings](#channel-settings) · [Storage](#what-gets-saved) · [Troubleshooting](#warnings-and-errors)
 
-**Left-click the pinned icon to turn it on for one video.** Click again to turn it off. By default, the next video starts with Faceless off. To make it automatic for a favorite channel, right-click the icon during one of its videos and choose **This channel → Always run**.
+**Left-click the pinned icon to hide presenters for one video.** Click again to turn it off. By default, the next video starts with Faceless off. To make it automatic for a favorite channel, right-click the icon during one of its videos and choose **This channel → Always run**.
 
 **No video files accumulate on your drive.** Faceless keeps a small, temporary replay buffer in RAM. It never saves or uploads your footage. Closing the tab or changing videos clears the buffer.
 
@@ -23,13 +25,38 @@ Use desktop Google Chrome 121 or newer. Both platforms use the same ZIP. It incl
 3. Type `chrome://extensions` in Chrome's address bar. Turn on **Developer mode** in the upper right.
 4. Click **Load unpacked**. Select the extracted folder containing `manifest.json`. If you downloaded GitHub's full source instead, select the `extension` folder inside it.
 5. Click the puzzle-piece **Extensions** button on Chrome's toolbar and pin **Faceless**. Look for the yellow smiley with the red slash.
-6. Refresh any YouTube tabs that were already open. Start a regular YouTube video and left-click the icon. Leave the folder in place so Chrome can load it again.
+6. Refresh any YouTube tabs that were already open. Start a regular YouTube video. Left-click the icon for presenter replacement or right-click for dimming. Leave the folder in place so Chrome can load it again.
 
 Chrome also documents [how to load an unpacked extension](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
 
+## Night dimming
+
+When your TV or monitor is too bright at its lowest setting, you can shade the video or the whole YouTube watch page. This works even when presenter replacement is off. The first time you install Faceless, the player starts at normal brightness.
+
+**Right-click the pinned Faceless icon** on a video to find these controls.
+
+| Menu item | What it does |
+| --- | --- |
+| **Toggle dimming** | Starts at 50% brightness on first use. Toggle off to return to full brightness, then on to restore the last dimmed level, including black. A brief centered hint shows the keyboard controls. |
+| **Dimming level** | Select one of nine presets from 10% to 90% dimmer. The slider displays brightness remaining, so **90% dimmer** leaves **10% brightness**. |
+| **Switch player / page** | Switch between shading just the player and shading the entire watch page, including comments and recommendations. |
+
+| Action | Windows | Mac |
+| --- | --- | --- |
+| Toggle dimming | **Ctrl+Shift+X** | **Cmd+Shift+X** |
+| Brighten or dim by 10 percentage points | **Ctrl+Shift+↑ / ↓** | **Option+Shift+↑ / ↓** |
+| Switch player / page | **Alt+Shift+X** | **Option+Shift+X** |
+| Focus the slider | **Alt+Shift+D** | **Option+Shift+D** |
+
+Ctrl+↑ and Ctrl+↓ also work if Chrome receives them. On the Mac used for testing, macOS reserved those keys for Mission Control and application windows. Use Option+Shift+↑ / ↓ there.
+
+Using the dim shortcut at full brightness starts at 90%. The steps stop at 0% (black) and 100% (off). Move the pointer near the top center to reveal the slider. When dimmed, moving anywhere over the shaded area brings it back. With the slider focused, arrow keys adjust by 1 percentage point. **Home** goes black and **End** restores full brightness. The controls fade after about 2 seconds. If you're typing in search or comments, click outside the field before using shortcuts.
+
+**Player** includes the video, captions, controls, red border and replays. Both modes cover YouTube fullscreen. Chrome’s toolbar, other sites and the desktop stay unchanged. Audio and playback continue at full black. Brightness and the player/page choice are saved across watch tabs in the same Chrome profile.
+
 ## Using Faceless
 
-The keyboard shortcut does the same thing as a left-click. Press **Alt+Shift+R** on Windows or **Option+Shift+R** on Mac. You can assign another shortcut at `chrome://extensions/shortcuts`.
+The presenter shortcut does the same thing as a left-click. Press **Alt+Shift+R** on Windows or **Option+Shift+R** on Mac. You can assign another shortcut at `chrome://extensions/shortcuts`.
 
 A **red border inside the video** means Faceless has covered the original picture, including a brief check of a possible presenter. When the border disappears, you're watching the original footage again. A short black screen without a border can appear while the detector starts.
 
@@ -65,11 +92,13 @@ The extension analyzes frames on your device. It doesn't upload video, record au
 - **Limited memory.** Each active tab holds at most **36 MiB or 3,600 compressed frames**, whichever limit comes first. Older footage drops out as the buffer fills. Chrome, the detector and decoded pictures use additional memory.
 - **Automatic cleanup.** Closing or refreshing the page, changing videos, seeking while monitoring, turning Faceless off, switching to black-only mode or reaching the end discards replay history. At 90% of the video's running time or later, pausing or hiding the tab also clears it.
 - **Unfinished videos.** Pausing earlier or switching tabs can keep the buffer in that open tab for up to 24 hours. If Chrome suspends the tab, Faceless checks expiry when it resumes. Reopening a closed tab starts with an empty buffer.
-- **Saved preferences.** Chrome's local extension storage keeps the default on/off setting, picture mode and channel rules you set. Faceless saves no watch history or video files.
+- **Saved preferences.** Chrome's local extension storage keeps your presenter defaults, picture mode, channel choices, current and last dimmed brightness, and player or page preference. Faceless saves no watch history or video files.
 
 Faceless runs on `www.youtube.com` and uses Chrome's context menus and local storage. Its **video processing** is limited to regular `/watch` pages. YouTube's own buffering, cache and history are separate.
 
 ## Warnings and errors
+
+**If the entire picture is black**, press **Ctrl+Shift+X** on Windows or **Cmd+Shift+X** on Mac to turn dimming off, or right-click the icon and select **Dimming level → 10% dimmer**. The toolbar badges below describe presenter filtering independently of dimming.
 
 **Start with the toolbar icon.** Hover over it for details. Chrome's [Errors panel can also list warnings](https://developer.chrome.com/docs/extensions/get-started/tutorial/debug). An **Errors** button on the extension card alone doesn't mean playback has failed.
 
@@ -104,7 +133,7 @@ Faceless runs on `www.youtube.com` and uses Chrome's context menus and local sto
 | A target-origin or disconnected-extension message after reloading or navigating | The page may still have a connection to an old detector. Refresh the YouTube tab. If the warning persists with **!**, reload Faceless and refresh the page again. |
 | Chrome can't find the manifest | Extract the ZIP first. Select the folder directly containing `manifest.json` and keep the other files alongside it. |
 
-A brief glimpse of the host can appear before detection. The extension estimates head angle and gaze. It can miss a presenter or cover a close-up of someone else. Multiple detected people usually keep the original picture visible. Faceless pauses during detected ads, in hidden tabs and in picture-in-picture. Shorts, embeds, casting and protected streams aren't supported.
+A brief glimpse of the host can appear before detection. The extension estimates head angle and gaze. It can miss a presenter or cover a close-up of someone else. Multiple detected people usually keep the original picture visible. Presenter detection pauses during detected ads, in hidden tabs and in picture-in-picture. Shorts, embeds, casting and protected streams aren't supported.
 
 If a problem continues, [open an issue](https://github.com/jeffersonmoss/Faceless-YouTube/issues) with your operating system, Chrome and Faceless versions, badge and exact message. Remove private information from logs or screenshots.
 

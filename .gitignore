@@ -1,6 +1,7 @@
 # Local builds, rollback releases and notes stay off the public branch.
 /*.zip
 /Rollback/
+/Night dimmer/
 /*.md
 !/README.md
 /*.png

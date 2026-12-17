@@ -1,0 +1,270 @@
+// YouTube watch-page and player brightness. Independent of the presenter detector, replay and media clock.
+(() => {
+  'use strict';
+  const KEY = 'nightBrightness', PAGE = 'nightWholePage';
+  const LAST = 'nightLastBrightness';
+  let whole = false, scopeChanged = false, last = 50;
+  const clamp = n => Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 100;
+  let level = 100, panel, navigating = false, changed = false;
+  const life = new AbortController();
+  const watch = () => !navigating && location.pathname === '/watch' &&
+    !!new URLSearchParams(location.search).get('v');
+  const receive = value => {
+    level = clamp(value);
+    panel?.paint();
+  };
+  // Commit a drag on release rather than writing a preference for every pointer sample.
+  let pending = false;
+  function save() {
+    if (!pending || !chrome.runtime?.id) return;
+    pending = false;
+    const values = { [KEY]: level };
+    // When updating an older install, retain its current dim level on the first toggle off.
+    if (level === 100) values[LAST] = last;
+    if (level < 100) values[LAST] = last = level;
+    chrome.storage.local.set(values).catch(() => {});
+  }
+  function update(value, defer = false) {
+    const next = clamp(value);
+    if (next === level) return;
+    changed = true;
+    receive(next);
+    pending = true;
+    if (!defer) save();
+  }
+  function mount(player, parent) {
+    const scope = new AbortController();
+    const on = (target, name, fn, capture = false) =>
+      target.addEventListener(name, fn, { signal: scope.signal, capture });
+    const host = document.createElement('div');
+    host.className = 'faceless-night';
+    // Remain in the player's fullscreen subtree. Never alter the source video or canvas.
+    host.style.cssText = 'all:initial;position:absolute;inset:0;z-index:2147483647;' +
+      'display:block;overflow:hidden;pointer-events:none;isolation:isolate;direction:ltr;';
+    if (whole || parent === document.fullscreenElement) host.style.position = 'fixed';
+    const root = host.attachShadow({ mode: 'open' });
+    const shade = document.createElement('div');
+    shade.setAttribute('aria-hidden', 'true');
+    shade.style.cssText = 'position:absolute;inset:0;background:#000;pointer-events:none;';
+    const box = document.createElement('label');
+    box.style.cssText = 'position:absolute;top:8%;left:50%;transform:translateX(-50%);' +
+      'box-sizing:border-box;width:min(290px,96%);padding:5px 12px;display:flex;gap:8px;' +
+      'align-items:center;background:black;color:white;border:1px solid currentColor;' +
+      'border-radius:8px;font:14px/1.4 system-ui;opacity:0;pointer-events:none;cursor:default;';
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.style.transition = 'opacity 180ms';
+    const range = document.createElement('input');
+    range.type = 'range';
+    range.min = '0';
+    range.max = '100';
+    range.step = '1';
+    range.setAttribute('aria-keyshortcuts', 'Alt+Shift+D');
+    range.style.cssText = 'min-width:0;flex:1;height:32px;margin:0;cursor:pointer;';
+    const number = document.createElement('span');
+    number.style.cssText = 'width:5ch;text-align:right;font-variant-numeric:tabular-nums;';
+    const label = document.createTextNode('');
+    box.append(label, range, number);
+    const hint = document.createElement('div');
+    hint.setAttribute('role', 'status');
+    hint.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);' +
+      'font:16px/1.5 system-ui;text-align:center;color:white;background:black;padding:8px 14px;' +
+      'width:max-content;max-width:85%;border-radius:8px;pointer-events:none;display:none;';
+    root.append(shade, box, hint);
+    let hintTimer;
+    function dismiss() {
+      clearTimeout(hintTimer);
+      hint.style.display = 'none';
+    }
+    function notify() {
+      dismiss();
+      hint.style.display = 'block';
+      hint.textContent = navigator.platform.startsWith('Mac')
+        ? 'Option+Shift+↑ / ↓ to adjust brightness · Cmd+Shift+X to toggle'
+        : 'Ctrl+Shift+↑ / ↓ to adjust brightness · Ctrl+Shift+X to toggle';
+      hintTimer = setTimeout(dismiss, 3200);
+    }
+    let timer, dragging = false, invoker;
+    function paint() {
+      if (level === 0 || level === 100) dismiss();
+      label.data = whole ? 'Page' : 'Player';
+      range.setAttribute('aria-label', label.data + ' brightness');
+      shade.style.opacity = String((100 - level) / 100);
+      range.value = String(level);
+      range.setAttribute('aria-valuetext', level === 0 ? '0%, black' : level + '%');
+      number.textContent = level + '%';
+    }
+    function hide() {
+      clearTimeout(timer);
+      box.style.opacity = '0';
+      box.style.pointerEvents = 'none';
+      // A hidden slider must not keep stealing arrows or YouTube's playback keys.
+      if (root.activeElement === range) {
+        range.blur();
+        if (invoker?.isConnected && invoker !== document.body) invoker.focus({ preventScroll: true });
+      }
+    }
+    function reveal() {
+      clearTimeout(timer);
+      box.style.opacity = '1';
+      box.style.pointerEvents = 'auto';
+      if (!dragging) timer = setTimeout(hide, 1700);
+    }
+    function move(e) {
+      if (!e.isTrusted) return;
+      if (level < 100 || dragging || e.composedPath().includes(box)) return reveal();
+      const rect = host.getBoundingClientRect();
+      if (e.clientY - rect.top <= Math.max(64, rect.height * .22) &&
+          Math.abs(e.clientX - rect.left - rect.width / 2) <= Math.min(175, rect.width / 2)) reveal();
+    }
+    on(parent, 'pointermove', move, true);
+    on(parent, 'pointerenter', move);
+    on(box, 'pointerdown', () => { dragging = true; reveal(); });
+    for (const type of ['pointerup', 'pointercancel', 'blur']) {
+      on(window, type, () => { if (dragging) { dragging = false; save(); reveal(); } }, true);
+    }
+    for (const type of ['click', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup',
+      'touchstart', 'touchend', 'input', 'change']) on(box, type, e => e.stopPropagation());
+    on(range, 'input', e => {
+      if (!e.isTrusted) return;
+      update(range.valueAsNumber, dragging);
+      reveal();
+    });
+    on(range, 'change', save);
+    on(range, 'focus', e => { invoker = e.relatedTarget; reveal(); });
+    on(range, 'blur', () => { save(); if (!dragging) hide(); });
+    function keys(e) {
+      if (!e.isTrusted || e.defaultPrevented || e.isComposing || !watch() ||
+          !host.isConnected || !host.getClientRects().length || document.hidden) return;
+      const path = e.composedPath(), own = path.includes(range);
+      if (!own && (document.designMode === 'on' || path.some(el => el instanceof Element &&
+        (el.isContentEditable || el.matches('textarea,input,select,[role="textbox"],' +
+          '[role="searchbox"],[role="combobox"],[role="spinbutton"],[role="slider"],' +
+          '[role="dialog"],[aria-modal="true"]'))))) return;
+      const ctrl = e.ctrlKey && !e.altKey && !e.metaKey;
+      const altShift = e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey;
+      const delta = e.key === 'ArrowUp' ? 10 : e.key === 'ArrowDown' ? -10 : 0;
+      const focusKey = altShift && e.code === 'KeyD';
+      const toggleScope = altShift && e.code === 'KeyX';
+      const command = e.metaKey && !e.altKey && !e.ctrlKey && navigator.platform.startsWith('Mac');
+      const toggleLight = (ctrl || command) && e.shiftKey && e.code === 'KeyX';
+      if (toggleScope || toggleLight || focusKey || (delta && (ctrl || altShift))) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.type === 'keydown') {
+          if (toggleScope || toggleLight) {
+            if (!e.repeat) control(toggleScope ? 'dim-scope' : 'dim-toggle', false);
+            return;
+          }
+          if (focusKey) range.focus({ preventScroll: true });
+          else update(level + delta);
+          reveal();
+        }
+      } else if (own && !e.metaKey && !e.altKey && !e.ctrlKey) {
+        // Preserve the native range's arrows, Home/End and Tab, without seeking or changing volume.
+        e.stopPropagation();
+        if (e.type !== 'keydown') return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          hide();
+        } else reveal();
+      }
+    }
+    on(window, 'keydown', keys, true);
+    on(window, 'keyup', keys, true);
+    paint();
+    parent.append(host);
+    return { player, host, paint, reveal, notify, remove() {
+      dismiss();
+      clearTimeout(timer);
+      scope.abort();
+      host.remove();
+    } };
+  }
+  function unmount() {
+    save();
+    panel?.remove();
+    panel = null;
+  }
+  function sync() {
+    if (!chrome.runtime?.id) {
+      unmount();
+      clearInterval(poll);
+      life.abort();
+      return;
+    }
+    const player = watch() && document.getElementById('movie_player');
+    const video = player && player.querySelector('video');
+    if (!video) return unmount();
+    const full = document.fullscreenElement;
+    // YouTube can fullscreen a wrapper wider than #movie_player, including black bars.
+    if (full && (full === video || !full.contains(video))) return unmount();
+    const parent = full || (whole ? document.documentElement : player);
+    if (panel?.player === player && panel.host.parentNode === parent &&
+        panel.host.style.position === (full || whole ? 'fixed' : 'absolute')) return;
+    unmount();
+    panel = mount(player, parent);
+  }
+  // Menu percentages describe how much light is removed. The slider shows brightness.
+  function control(type, fromMenu) {
+    if (!watch()) return;
+    sync();
+    if (!panel) return;
+    if (type === 'dim-scope') {
+      scopeChanged = true;
+      whole = !whole;
+      chrome.storage.local.set({ [PAGE]: whole }).catch(() => {});
+      sync();
+      panel?.paint();
+      panel?.reveal();
+      return;
+    }
+    const next = type === 'dim-toggle'
+      ? (level < 100 ? 100 : last)
+      : 100 - Number(type.slice(4));
+    const enabling = level === 100 && next < 100;
+    update(next);
+    panel.reveal();
+    if (fromMenu && enabling) panel.notify();
+  }
+  chrome.runtime.onMessage.addListener(message => {
+    if (/^dim-(toggle|scope|[1-9]0)$/.test(message?.type)) control(message.type, true);
+  });
+  function remember(value) {
+    if (Number.isInteger(value) && value >= 0 && value < 100) last = value;
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (LAST in changes) remember(changes[LAST].newValue);
+    if (PAGE in changes) {
+      scopeChanged = true;
+      whole = changes[PAGE].newValue === true;
+      sync();
+      panel?.paint();
+    }
+    if (!pending && KEY in changes) {
+      changed = true;
+      receive(changes[KEY].newValue);
+    }
+  });
+  chrome.storage.local.get([KEY, PAGE, LAST]).then(data => {
+    if (!changed) remember(data[LAST] ?? data[KEY]);
+    if (!scopeChanged) {
+      whole = data[PAGE] === true;
+      sync();
+      panel?.paint();
+    }
+    if (!changed) receive(data[KEY]);
+  }).catch(() => {});
+  const events = { signal: life.signal, capture: true };
+  document.addEventListener('yt-navigate-start', () => {
+    navigating = true;
+    unmount();
+  }, events);
+  for (const name of ['yt-navigate-finish', 'yt-navigate-error', 'pageshow', 'popstate']) {
+    window.addEventListener(name, () => { navigating = false; sync(); }, events);
+  }
+  window.addEventListener('pagehide', unmount, events);
+  document.addEventListener('fullscreenchange', sync, events);
+  document.addEventListener('loadedmetadata', sync, events);
+  const poll = setInterval(sync, 700);
+  sync();
+})();

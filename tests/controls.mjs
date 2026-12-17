@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const read = (file) => readFileSync(new URL('../extension/' + file, import.meta.url), 'utf8');
-function launch(saved = {}) {
+function launch(saved = {}, os = "win") {
   const handlers = {}, menus = [], messages = [];
   const event = (name) => ({ addListener: (fn) => handlers[name] = fn });
   const chrome = {
     action: { onClicked: event('button') },
-    runtime: { onInstalled: event('install'), onMessage: event('status') },
+    runtime: { getPlatformInfo: async () => ({ os }), onInstalled: event('install'), onMessage: event('status') },
     contextMenus: {
       removeAll: async () => {
         menus.length = 0;
@@ -42,6 +42,24 @@ test('default controls, per-video toolbar action, channel choices and black-only
   }
   assert.deepEqual(messages, [[123, 'toggle'], [123, 'allow'], [123, 'exclude'], [123, 'reset']]);
   assert.deepEqual(settings, { auto: true, blackOnly: true });
+});
+test('dimming actions target only the active tab and leave presenter preferences alone', async () => {
+  const saved = { auto: true, 'channel:@example': 'allow' };
+  const { handlers, menus, messages } = launch(saved);
+  await handlers.install();
+  const ids = menus.filter(m => m.parentId === 'dim-level').map(m => m.id);
+  assert.deepEqual(ids, Array.from({ length: 9 }, (_, i) => 'dim-' + (i + 1) * 10));
+  assert.ok(menus.some(m => m.id === 'dim-toggle' && m.title === 'Toggle dimming (Ctrl+Shift+X)'));
+  const mac = launch({}, 'mac');
+  await mac.handlers.install();
+  assert.ok(mac.menus.some(m => m.title === 'Toggle dimming (Cmd+Shift+X)'));
+  assert.ok(menus.some(m => m.id === 'dim-scope' && m.title.includes('Alt+Shift+X')));
+  assert.ok(menus.some(m => m.id === 'dim-level' && m.title === 'Dimming level'));
+  for (const id of ['dim-toggle', 'dim-scope', ...ids, 'dim-100', 'dim-0']) {
+    await handlers.menu({ menuItemId: id }, { id: 42 });
+  }
+  assert.deepEqual(messages, ['dim-toggle', 'dim-scope', ...ids].map(id => [42, id]));
+  assert.deepEqual(saved, { auto: true, 'channel:@example': 'allow' });
 });
 test('only YouTube watch context is targeted and vision assets stay offline', () => {
   const m = JSON.parse(read('manifest.json'));

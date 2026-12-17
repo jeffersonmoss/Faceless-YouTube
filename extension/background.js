@@ -19,6 +19,17 @@ const groups = [
 chrome.runtime.onInstalled.addListener(async () => {
   await chrome.contextMenus.removeAll();
   const { blackOnly = false, auto = false } = await chrome.storage.local.get(['blackOnly', 'auto']);
+  const mac = (await chrome.runtime.getPlatformInfo()).os === 'mac';
+  const toggle = mac ? 'Cmd+Shift+X' : 'Ctrl+Shift+X';
+  const scope = mac ? 'Option+Shift+X' : 'Alt+Shift+X';
+  chrome.contextMenus.create({ id: 'dim-toggle', title: 'Toggle dimming (' + toggle + ')', contexts: ['action'] });
+  chrome.contextMenus.create({ id: 'dim-scope', title: 'Switch player / page (' + scope + ')', contexts: ['action'] });
+  chrome.contextMenus.create({ id: 'dim-level', title: 'Dimming level', contexts: ['action'] });
+  for (let percent = 10; percent <= 90; percent += 10) {
+    chrome.contextMenus.create({
+      id: 'dim-' + percent, parentId: 'dim-level', title: percent + '% dimmer', contexts: ['action'],
+    });
+  }
   for (const [parentId, title, items] of groups) {
     chrome.contextMenus.create({ id: parentId, title, contexts: ['action'] });
     for (const [id, label] of items) {
@@ -47,6 +58,7 @@ async function send(tab, type) {
 chrome.action.onClicked.addListener((tab) => send(tab, 'toggle'));
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const type = info.menuItemId;
+  if (/^dim-(toggle|scope|[1-9]0)$/.test(type)) return send(tab, type);
   if (['on', 'off'].includes(type)) await chrome.storage.local.set({ auto: type === 'on' });
   else if (['replay', 'black'].includes(type)) {
     await chrome.storage.local.set({ blackOnly: type === 'black' });
