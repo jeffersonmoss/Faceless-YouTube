@@ -3,6 +3,8 @@
   'use strict';
   const KEY = 'nightBrightness', PAGE = 'nightWholePage';
   const LAST = 'nightLastBrightness';
+  const BLUE = 'nightBlueRemaining';
+  let blue = 100, bluePending = false, blueChanged = false;
   let whole = false, scopeChanged = false, last = 50;
   const clamp = n => Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 100;
   let level = 100, panel, navigating = false, changed = false;
@@ -16,7 +18,12 @@
   // Commit a drag on release rather than writing a preference for every pointer sample.
   let pending = false;
   function save() {
-    if (!pending || !chrome.runtime?.id) return;
+    if (!chrome.runtime?.id) return;
+    if (bluePending) {
+      bluePending = false;
+      chrome.storage.local.set({ [BLUE]: blue }).catch(() => {});
+    }
+    if (!pending) return;
     pending = false;
     const values = { [KEY]: level };
     // When updating an older install, retain its current dim level on the first toggle off.
@@ -42,13 +49,18 @@
     host.style.cssText = 'all:initial;position:absolute;inset:0;z-index:2147483647;' +
       'display:block;overflow:hidden;pointer-events:none;isolation:isolate;direction:ltr;';
     if (whole || parent === document.fullscreenElement) host.style.position = 'fixed';
+    // A sibling can blend with the video, replay and page behind the isolated controls.
+    // Multiplying by (1, 1, blue) preserves red and green. Black shading follows it.
+    const tint = document.createElement('div');
+    tint.setAttribute('aria-hidden', 'true');
+    tint.style.cssText = host.style.cssText + 'isolation:auto;mix-blend-mode:multiply;';
     const root = host.attachShadow({ mode: 'open' });
     const shade = document.createElement('div');
     shade.setAttribute('aria-hidden', 'true');
     shade.style.cssText = 'position:absolute;inset:0;background:#000;pointer-events:none;';
-    const box = document.createElement('label');
+    const box = document.createElement('div');
     box.style.cssText = 'position:absolute;top:8%;left:50%;transform:translateX(-50%);' +
-      'box-sizing:border-box;width:min(290px,96%);padding:5px 12px;display:flex;gap:8px;' +
+      'box-sizing:border-box;width:min(290px,96%);padding:5px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) 5ch;column-gap:8px;' +
       'align-items:center;background:black;color:white;border:1px solid currentColor;' +
       'border-radius:8px;font:14px/1.4 system-ui;opacity:0;pointer-events:none;cursor:default;';
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.style.transition = 'opacity 180ms';
@@ -62,7 +74,12 @@
     const number = document.createElement('span');
     number.style.cssText = 'width:5ch;text-align:right;font-variant-numeric:tabular-nums;';
     const label = document.createTextNode('');
-    box.append(label, range, number);
+    const night = range.cloneNode();
+    night.removeAttribute('aria-keyshortcuts');
+    night.setAttribute('aria-label', 'Night, blue remaining');
+    night.title = 'Left reduces blue, right restores blue';
+    const blueNumber = number.cloneNode();
+    box.append(label, range, number, 'Night', night, blueNumber);
     const hint = document.createElement('div');
     hint.setAttribute('role', 'status');
     hint.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);' +
@@ -85,6 +102,11 @@
     let timer, dragging = false, invoker;
     function paint() {
       if (level === 0 || level === 100) dismiss();
+      tint.style.display = blue === 100 || level === 0 ? 'none' : 'block';
+      tint.style.backgroundColor = 'rgb(255 255 ' + Math.round(255 * blue / 100) + ')';
+      night.value = String(blue);
+      night.setAttribute('aria-valuetext', blue + '% blue remaining');
+      blueNumber.textContent = blue + '%';
       label.data = whole ? 'Page' : 'Player';
       range.setAttribute('aria-label', label.data + ' brightness');
       shade.style.opacity = String((100 - level) / 100);
@@ -97,8 +119,8 @@
       box.style.opacity = '0';
       box.style.pointerEvents = 'none';
       // A hidden slider must not keep stealing arrows or YouTube's playback keys.
-      if (root.activeElement === range) {
-        range.blur();
+      if (root.activeElement) {
+        root.activeElement.blur();
         if (invoker?.isConnected && invoker !== document.body) invoker.focus({ preventScroll: true });
       }
     }
@@ -110,7 +132,7 @@
     }
     function move(e) {
       if (!e.isTrusted) return;
-      if (level < 100 || dragging || e.composedPath().includes(box)) return reveal();
+      if (level < 100 || blue < 100 || dragging || e.composedPath().includes(box)) return reveal();
       const rect = host.getBoundingClientRect();
       if (e.clientY - rect.top <= Math.max(64, rect.height * .22) &&
           Math.abs(e.clientX - rect.left - rect.width / 2) <= Math.min(175, rect.width / 2)) reveal();
@@ -128,13 +150,29 @@
       update(range.valueAsNumber, dragging);
       reveal();
     });
-    on(range, 'change', save);
-    on(range, 'focus', e => { invoker = e.relatedTarget; reveal(); });
-    on(range, 'blur', () => { save(); if (!dragging) hide(); });
+    on(night, 'input', e => {
+      if (!e.isTrusted) return;
+      blue = clamp(night.valueAsNumber);
+      blueChanged = bluePending = true;
+      paint();
+      if (!dragging) save();
+      reveal();
+    });
+    for (const slider of [range, night]) {
+      on(slider, 'change', save);
+      on(slider, 'focus', e => {
+        if (!box.contains(e.relatedTarget)) invoker = e.relatedTarget;
+        reveal();
+      });
+      on(slider, 'blur', e => {
+        save();
+        if (!dragging && !box.contains(e.relatedTarget)) hide();
+      });
+    }
     function keys(e) {
       if (!e.isTrusted || e.defaultPrevented || e.isComposing || !watch() ||
           !host.isConnected || !host.getClientRects().length || document.hidden) return;
-      const path = e.composedPath(), own = path.includes(range);
+      const path = e.composedPath(), own = path.includes(range) || path.includes(night);
       if (!own && (document.designMode === 'on' || path.some(el => el instanceof Element &&
         (el.isContentEditable || el.matches('textarea,input,select,[role="textbox"],' +
           '[role="searchbox"],[role="combobox"],[role="spinbutton"],[role="slider"],' +
@@ -171,11 +209,12 @@
     on(window, 'keydown', keys, true);
     on(window, 'keyup', keys, true);
     paint();
-    parent.append(host);
-    return { player, host, paint, reveal, notify, remove() {
+    parent.append(tint, host);
+    return { player, host, tint, paint, reveal, notify, remove() {
       dismiss();
       clearTimeout(timer);
       scope.abort();
+      tint.remove();
       host.remove();
     } };
   }
@@ -198,7 +237,7 @@
     // YouTube can fullscreen a wrapper wider than #movie_player, including black bars.
     if (full && (full === video || !full.contains(video))) return unmount();
     const parent = full || (whole ? document.documentElement : player);
-    if (panel?.player === player && panel.host.parentNode === parent &&
+    if (panel?.player === player && panel.host.parentNode === parent && panel.tint.parentNode === parent &&
         panel.host.style.position === (full || whole ? 'fixed' : 'absolute')) return;
     unmount();
     panel = mount(player, parent);
@@ -233,6 +272,11 @@
   }
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
+    if (!bluePending && BLUE in changes) {
+      blueChanged = true;
+      blue = clamp(changes[BLUE].newValue);
+      panel?.paint();
+    }
     if (LAST in changes) remember(changes[LAST].newValue);
     if (PAGE in changes) {
       scopeChanged = true;
@@ -245,7 +289,11 @@
       receive(changes[KEY].newValue);
     }
   });
-  chrome.storage.local.get([KEY, PAGE, LAST]).then(data => {
+  chrome.storage.local.get([KEY, PAGE, LAST, BLUE]).then(data => {
+    if (!blueChanged) {
+      blue = clamp(data[BLUE]);
+      panel?.paint();
+    }
     if (!changed) remember(data[LAST] ?? data[KEY]);
     if (!scopeChanged) {
       whole = data[PAGE] === true;

@@ -27,8 +27,8 @@ def require(ok, problem):
         raise ValueError(problem)
 
 
-PREVIOUS = ROOT / "Rollback" / "Faceless version 2 point 1 patch 2 for Chrome.zip"
-PREVIOUS_SHA = "f6237cfedaa84a359a3691356dd4a626b94fbba37da72c180c6d15d76ad193a3"
+PREVIOUS = ROOT / "Rollback" / "Faceless version 2 point 2 patch 1 for Chrome.zip"
+PREVIOUS_SHA = "7bdbe5f4302570a4d3173bed25bf52df203fabf87d2a3ec5193ecdfe34a89494"
 
 
 def verify(archive, files):
@@ -43,7 +43,7 @@ def assemble(files):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         for key, data in files.items():
-            entry = zipfile.ZipInfo(key, (2026, 12, 17, 0, 0, 0))
+            entry = zipfile.ZipInfo(key, (2026, 12, 19, 0, 0, 0))
             entry.external_attr = 0o100644 << 16
             z.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
     verify(buf, files)
@@ -75,13 +75,13 @@ def main():
     elif sys.argv[1:] == ["--release"]:
         require(not target.is_symlink(), "Refusing to replace a link")
         require(hashlib.sha256(PREVIOUS.read_bytes()).hexdigest() == PREVIOUS_SHA,
-                "Missing or changed version 2.1.2 rollback archive")
+                "Missing or changed version 2.2.1 rollback archive")
         require(not PREVIOUS.samefile(target), "Use separate files for current and rollback archives")
         data = assemble(files)
         existing = target.read_bytes()
         if existing != data:
             require(existing == PREVIOUS.read_bytes(), "Preserve the current release before replacing it")
-            require(version == "2.2.1", "Review the rollback archive before the next release")
+            require(version == "2.3.0", "Review the rollback archive before the next release")
             target.write_bytes(data)
     verify(target, files)
     print(f"{name} version {version} verified {len(FILES)} files, {target.stat().st_size} bytes")

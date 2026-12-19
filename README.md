@@ -6,7 +6,7 @@
 
 For example, when an analyst cuts away from a play to explain it, you can watch the play again while listening to the explanation. Faceless also works outside sports. It looks for a person facing the camera, without trying to identify them or understand the commentary.
 
-**Watching at night?** Right-click the icon and choose **Toggle dimming** to start at half brightness on first use. Toggle it with **Ctrl+Shift+X** on Windows or **Cmd+Shift+X** on Mac. Choose **Switch player / page** to dim the entire YouTube watch page. [See all dimming controls](#night-dimming).
+**Watching at night?** Right-click the icon and choose **Toggle dimming** to start at half brightness on first use. Toggle it with **Ctrl+Shift+X** on Windows or **Cmd+Shift+X** on Mac. Choose **Switch player / page** to dim the entire YouTube watch page. Use the **Night** slider to reduce blue independently. [See all dimming controls](#night-dimming).
 
 **[Download Faceless for Chrome](https://github.com/jeffersonmoss/Faceless-YouTube/releases/latest/download/Faceless-for-Chrome.zip)** · [Installation](#install-on-windows-or-mac) · [Channel settings](#channel-settings) · [Storage](#what-gets-saved) · [Troubleshooting](#warnings-and-errors)
 
@@ -33,6 +33,14 @@ Chrome also documents [how to load an unpacked extension](https://developer.chro
 
 When your TV or monitor is too bright at its lowest setting, you can shade the video or the whole YouTube watch page. This works even when presenter replacement is off. The first time you install Faceless, the player starts at normal brightness.
 
+**Night** sits just below the Player or Page brightness slider. Move the pointer near the top center of the video (or the page in Page mode) to reveal both sliders. On Windows press **Alt+Shift+D**, then **Tab** to reach Night. On Mac use **Option+Shift+D**, then **Tab**. Use the left and right arrows to adjust.
+
+- **Slide left** for less blue. At 0%, blue is off.
+- **Slide right** for more blue. At 100% (the default), colors are unchanged.
+- Brightness adjusts all three channels. At half brightness with Night halfway, red and green retain about half their original intensity and blue retains about a quarter.
+
+Night follows the player or page selection, including fullscreen and replays. The brightness toggle leaves Night alone. To restore normal colors, move Night all the way right or press **End** while Night has focus.
+
 **Right-click the pinned Faceless icon** on a video to find these controls.
 
 | Menu item | What it does |
@@ -52,7 +60,7 @@ Ctrl+↑ and Ctrl+↓ also work if Chrome receives them. On the Mac used for tes
 
 Using the dim shortcut at full brightness starts at 90%. The steps stop at 0% (black) and 100% (off). Move the pointer near the top center to reveal the slider. When dimmed, moving anywhere over the shaded area brings it back. With the slider focused, arrow keys adjust by 1 percentage point. **Home** goes black and **End** restores full brightness. The controls fade after about 2 seconds. If you're typing in search or comments, click outside the field before using shortcuts.
 
-**Player** includes the video, captions, controls, red border and replays. Both modes cover YouTube fullscreen. Chrome’s toolbar, other sites and the desktop stay unchanged. Audio and playback continue at full black. Brightness and the player/page choice are saved across watch tabs in the same Chrome profile.
+**Player** includes the video, captions, controls, red border and replays. Both modes cover YouTube fullscreen. Chrome’s toolbar, other sites and the desktop stay unchanged. Audio and playback continue at full black. Brightness, Night and the player/page choice are saved across watch tabs in the same Chrome profile.
 
 ## Using Faceless
 
@@ -92,7 +100,7 @@ The extension analyzes frames on your device. It doesn't upload video, record au
 - **Limited memory.** Each active tab holds at most **36 MiB or 3,600 compressed frames**, whichever limit comes first. Older footage drops out as the buffer fills. Chrome, the detector and decoded pictures use additional memory.
 - **Automatic cleanup.** Closing or refreshing the page, changing videos, seeking while monitoring, turning Faceless off, switching to black-only mode or reaching the end discards replay history. At 90% of the video's running time or later, pausing or hiding the tab also clears it.
 - **Unfinished videos.** Pausing earlier or switching tabs can keep the buffer in that open tab for up to 24 hours. If Chrome suspends the tab, Faceless checks expiry when it resumes. Reopening a closed tab starts with an empty buffer.
-- **Saved preferences.** Chrome's local extension storage keeps your presenter defaults, picture mode, channel choices, current and last dimmed brightness, and player or page preference. Faceless saves no watch history or video files.
+- **Saved preferences.** Chrome's local extension storage keeps your presenter defaults, picture mode, channel choices, current and last dimmed brightness, Night level, and player or page preference. Faceless saves no watch history or video files.
 
 Faceless runs on `www.youtube.com` and uses Chrome's context menus and local storage. Its **video processing** is limited to regular `/watch` pages. YouTube's own buffering, cache and history are separate.
 
