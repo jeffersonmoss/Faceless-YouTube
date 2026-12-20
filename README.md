@@ -120,6 +120,10 @@ Faceless runs on `www.youtube.com` and uses Chrome's context menus and local sto
 | **?** | The channel name hasn't loaded. Wait for it to appear, then repeat the channel command. |
 | **!** | Detection stopped. The original picture returns. Hover for the reason and left-click to retry. |
 
+### Older entries after an update
+
+Version 2.3.1 coordinates right-click menu setup during reloads and repairs duplicate menu IDs. The three routine vision startup messages below now go to debug output. Other warnings and errors remain visible. Chrome may still show entries from earlier versions. After updating, refresh YouTube and check whether a message recurs. If duplicate menu IDs recur, report the item ID and Chrome version.
+
 ### Messages you can usually ignore when playback works
 
 | Message in Chrome | What it means |

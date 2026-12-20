@@ -1,6 +1,23 @@
 import { FaceLandmarker, ObjectDetector } from './vision/vision_bundle.mjs';
-import factory from './vision/vision_wasm_module_internal.js';
+import wasmFactory from './vision/vision_wasm_module_internal.js';
 import './policy.js';
+// Only downgrade these exact startup diagnostics, inside the vision worker.
+function diagnostic(fallback) {
+  return (...args) => {
+    const line = args.length === 1 && typeof args[0] === 'string' ? args[0].trim() : '';
+    const message = line.replace(/^W\d{4}\s+[\d:.]+\s+\d+\s+(?:gl_context|inference_feedback_manager)\.cc:\d+\]\s+/, '');
+    if (message === 'OpenGL error checking is disabled' ||
+        message === 'Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.' ||
+        line === 'INFO: Created TensorFlow Lite XNNPACK delegate for CPU.') {
+      console.debug(...args);
+    } else fallback(...args);
+  };
+}
+self.custom_dbg = diagnostic(self.custom_dbg);
+function factory(options = {}) {
+  options.printErr = diagnostic(options.printErr || console.error.bind(console));
+  return wasmFactory(options);
+}
 const { assessFace, multiplePeople } = globalThis.ReplayRules;
 const local = (name) => new URL('vision/' + name, import.meta.url).href;
 const files = {

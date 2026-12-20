@@ -10,10 +10,20 @@ function launch(saved = {}, os = "win") {
     action: { onClicked: event('button') },
     runtime: { getPlatformInfo: async () => ({ os }), onInstalled: event('install'), onMessage: event('status') },
     contextMenus: {
-      removeAll: async () => {
-        menus.length = 0;
+      removeAll: (done) => {
+        queueMicrotask(() => { menus.length = 0; done(); });
       },
-      create: (item) => menus.push(item),
+      create(item, done) {
+        if (menus.some(m => m.id === item.id)) {
+          chrome.runtime.lastError = { message: 'Cannot create item with duplicate id ' + item.id };
+        } else menus.push(item);
+        done();
+        delete chrome.runtime.lastError;
+      },
+      update(id, props, done) {
+        Object.assign(menus.find(m => m.id === id), props);
+        done();
+      },
       onClicked: event('menu'),
     },
     storage: { local: { get: async () => saved, set: async (update) => Object.assign(saved, update) } },
@@ -68,4 +78,31 @@ test('only YouTube watch context is targeted and vision assets stay offline', ()
   assert.equal(m.content_security_policy.extension_pages.includes("connect-src 'self';"), true);
   assert.ok(!read('vision/vision_bundle.mjs').includes('odml.pa.googleapis.com'));
   assert.deepEqual(m.web_accessible_resources[0].resources, ['detector.html']);
+});
+
+test('overlapping menu rebuilds share one job and reconcile a restored item', async () => {
+  const { handlers, menus } = launch();
+  const started = handlers.install();
+  assert.equal(handlers.install(), started);
+  queueMicrotask(() => queueMicrotask(() => queueMicrotask(() =>
+    menus.push({ id: 'black', title: 'old' }))));
+  await started;
+  assert.equal(menus.length, 22);
+  assert.equal(menus.find(m => m.id === 'black').title, 'Show black only (less processing)');
+  await handlers.install();
+  assert.equal(new Set(menus.map(m => m.id)).size, 22);
+});
+test('vision startup diagnostics leave unrelated errors and warnings intact', () => {
+  const source = read('vision-worker.js');
+  const logs = [], errors = [];
+  const route = vm.runInNewContext(source.slice(source.indexOf('function diagnostic('),
+    source.indexOf('self.custom_dbg =')) + 'diagnostic', { console: { debug: m => logs.push(m) } });
+  const log = route(m => errors.push(m));
+  log('W1218 23:22:30.451000 2119184 gl_context.cc:1136] OpenGL error checking is disabled');
+  log('W1218 23:24:13.728000 2119184 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.');
+  log('INFO: Created TensorFlow Lite XNNPACK delegate for CPU.');
+  log('OpenGL error checking is disabled: lost context');
+  log('Failed to start detector');
+  assert.equal(logs.length, 3);
+  assert.deepEqual(errors, ['OpenGL error checking is disabled: lost context', 'Failed to start detector']);
 });

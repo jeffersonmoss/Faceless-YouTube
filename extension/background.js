@@ -16,22 +16,28 @@ const groups = [
     ['black', 'Show black only (less processing)'],
   ]],
 ];
-chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.contextMenus.removeAll();
+// Chrome can deliver overlapping installation events while reloading an unpacked extension.
+let building;
+chrome.runtime.onInstalled.addListener(() => {
+  if (!building) building = rebuildMenus().finally(() => { building = null; });
+  return building;
+});
+async function rebuildMenus() {
+  const menus = [];
   const { blackOnly = false, auto = false } = await chrome.storage.local.get(['blackOnly', 'auto']);
   const mac = (await chrome.runtime.getPlatformInfo()).os === 'mac';
   const toggle = mac ? 'Cmd+Shift+X' : 'Ctrl+Shift+X';
   const scope = mac ? 'Option+Shift+X' : 'Alt+Shift+X';
-  chrome.contextMenus.create({ id: 'dim-toggle', title: 'Toggle dimming (' + toggle + ')', contexts: ['action'] });
-  chrome.contextMenus.create({ id: 'dim-scope', title: 'Switch player / page (' + scope + ')', contexts: ['action'] });
-  chrome.contextMenus.create({ id: 'dim-level', title: 'Dimming level', contexts: ['action'] });
+  menus.push({ id: 'dim-toggle', title: 'Toggle dimming (' + toggle + ')', contexts: ['action'] });
+  menus.push({ id: 'dim-scope', title: 'Switch player / page (' + scope + ')', contexts: ['action'] });
+  menus.push({ id: 'dim-level', title: 'Dimming level', contexts: ['action'] });
   for (let percent = 10; percent <= 90; percent += 10) {
-    chrome.contextMenus.create({
+    menus.push({
       id: 'dim-' + percent, parentId: 'dim-level', title: percent + '% dimmer', contexts: ['action'],
     });
   }
   for (const [parentId, title, items] of groups) {
-    chrome.contextMenus.create({ id: parentId, title, contexts: ['action'] });
+    menus.push({ id: parentId, title, contexts: ['action'] });
     for (const [id, label] of items) {
       const item = { id, parentId, title: label, contexts: ['action'] };
       if (parentId !== 'channel') {
@@ -40,10 +46,30 @@ chrome.runtime.onInstalled.addListener(async () => {
           ? id === (blackOnly ? 'black' : 'replay')
           : id === (auto ? 'on' : 'off');
       }
-      chrome.contextMenus.create(item);
+      menus.push(item);
     }
   }
-});
+  // Wait for actual completion even on Chrome versions with callback-only menu APIs.
+  await menuCall('removeAll');
+  for (const { id, ...properties } of menus) {
+    try {
+      await menuCall('create', { id, ...properties });
+    } catch (error) {
+      // A restored menu can arrive during startup. Reconcile the existing item.
+      if (error.message !== 'Cannot create item with duplicate id ' + id) throw error;
+      await menuCall('update', id, properties);
+    }
+  }
+}
+function menuCall(method, ...args) {
+  return new Promise((resolve, reject) => {
+    chrome.contextMenus[method](...args, () => {
+      const error = chrome.runtime.lastError;
+      if (error) reject(new Error(error.message));
+      else resolve();
+    });
+  });
+}
 async function send(tab, type) {
   if (!tab?.id) return;
   try {
