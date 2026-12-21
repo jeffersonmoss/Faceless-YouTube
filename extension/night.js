@@ -90,7 +90,7 @@
     box.style.cssText = 'position:absolute;touch-action:none;user-select:none;' +
       'box-sizing:border-box;width:min(290px,96%);padding:2px 8px;display:grid;grid-template-columns:auto minmax(0,1fr) 5ch;column-gap:8px;' +
       'align-items:center;background:black;color:white;border:1px solid currentColor;' +
-      'border-radius:8px;font:14px/1.4 system-ui;opacity:0;pointer-events:none;cursor:grab;';
+      'border-radius:8px;font:14px/1.4 system-ui;opacity:0;pointer-events:none;cursor:default;';
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.style.transition = 'opacity 180ms';
     const range = document.createElement('input');
     range.type = 'range';
@@ -98,7 +98,7 @@
     range.max = '100';
     range.step = '1';
     range.setAttribute('aria-keyshortcuts', 'Alt+Shift+D');
-    range.style.cssText = 'min-width:0;flex:1;height:24px;margin:0;cursor:pointer;';
+    range.style.cssText = 'min-width:0;flex:1;height:24px;margin:0;cursor:default;';
     const number = document.createElement('span');
     number.style.cssText = 'width:5ch;text-align:right;font-variant-numeric:tabular-nums;';
     function handle(path, title) {
@@ -234,13 +234,11 @@
       const r = box.getBoundingClientRect();
       grab = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
       box.setPointerCapture(e.pointerId);
-      box.style.cursor = 'grabbing';
     });
     function finish(e) {
       if (!dragging || (grab && e.pointerId != null && grab.id !== e.pointerId)) return;
       if (grab) {
         grab = null;
-        box.style.cursor = 'grab';
         if (!fullscreen) chrome.storage.local.set({ [POSITION]: position }).catch(() => {});
       }
       dragging = false;
