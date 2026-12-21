@@ -27,8 +27,8 @@ def require(ok, problem):
         raise ValueError(problem)
 
 
-PREVIOUS = ROOT / "Rollback" / "Faceless version 2 point 3 patch 1 for Chrome.zip"
-PREVIOUS_SHA = "2a9857380a929b8242047c7f157631a7992b6dfe8fbd5fd21d9da3eab35ebc07"
+PREVIOUS = ROOT / "Rollback" / "Faceless version 2 point 3 patch 2 for Chrome.zip"
+PREVIOUS_SHA = "05b5e60a03009ea87dbb3a02f1aac9859de00d156bba6a30a27bebcf130f3d1f"
 
 
 def verify(archive, files):
@@ -75,13 +75,13 @@ def main():
     elif sys.argv[1:] == ["--release"]:
         require(not target.is_symlink(), "Refusing to replace a link")
         require(hashlib.sha256(PREVIOUS.read_bytes()).hexdigest() == PREVIOUS_SHA,
-                "Missing or changed version 2.3.1 rollback archive")
+                "Missing or changed version 2.3.2 rollback archive")
         require(not PREVIOUS.samefile(target), "Use separate files for current and rollback archives")
         data = assemble(files)
         existing = target.read_bytes()
         if existing != data:
             require(existing == PREVIOUS.read_bytes(), "Preserve the current release before replacing it")
-            require(version == "2.3.2", "Review the rollback archive before the next release")
+            require(version == "2.3.3", "Review the rollback archive before the next release")
             target.write_bytes(data)
     verify(target, files)
     print(f"{name} version {version} verified {len(FILES)} files, {target.stat().st_size} bytes")

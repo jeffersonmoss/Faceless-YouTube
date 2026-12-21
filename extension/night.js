@@ -2,6 +2,13 @@
 (() => {
   'use strict';
   const KEY = 'nightBrightness', PAGE = 'nightWholePage';
+  const POSITION = 'nightPanelPosition';
+  let position = { x: 1, y: 0 }, positionChanged = false;
+  function restorePosition(value) {
+    if (![value?.x, value?.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return;
+    position = value;
+    panel?.place();
+  }
   const LAST = 'nightLastBrightness';
   const BLUE = 'nightBlueRemaining';
   let blue = 100, bluePending = false, blueChanged = false;
@@ -54,7 +61,12 @@
     const tint = document.createElement('div');
     tint.setAttribute('aria-hidden', 'true');
     tint.style.cssText = host.style.cssText + 'isolation:auto;mix-blend-mode:multiply;';
-    const root = host.attachShadow({ mode: 'open' });
+    // Keep controls independent of the player's clipping and stacking context.
+    const controls = document.createElement('div');
+    controls.className = 'faceless-controls';
+    controls.style.cssText = 'all:initial;position:fixed;inset:4px;z-index:2147483647;' +
+      'display:block;pointer-events:none;direction:ltr;';
+    const root = controls.attachShadow({ mode: 'open' });
     const tracks = new CSSStyleSheet();
     tracks.replaceSync(`
       @media (forced-colors: none) {
@@ -75,10 +87,10 @@
     shade.setAttribute('aria-hidden', 'true');
     shade.style.cssText = 'position:absolute;inset:0;background:#000;pointer-events:none;';
     const box = document.createElement('div');
-    box.style.cssText = 'position:absolute;top:8%;left:50%;transform:translateX(-50%);' +
-      'box-sizing:border-box;width:min(290px,96%);padding:5px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) 5ch;column-gap:8px;' +
+    box.style.cssText = 'position:absolute;touch-action:none;user-select:none;' +
+      'box-sizing:border-box;width:min(290px,96%);padding:2px 8px;display:grid;grid-template-columns:auto minmax(0,1fr) 5ch;column-gap:8px;' +
       'align-items:center;background:black;color:white;border:1px solid currentColor;' +
-      'border-radius:8px;font:14px/1.4 system-ui;opacity:0;pointer-events:none;cursor:default;';
+      'border-radius:8px;font:14px/1.4 system-ui;opacity:0;pointer-events:none;cursor:grab;';
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.style.transition = 'opacity 180ms';
     const range = document.createElement('input');
     range.type = 'range';
@@ -86,22 +98,42 @@
     range.max = '100';
     range.step = '1';
     range.setAttribute('aria-keyshortcuts', 'Alt+Shift+D');
-    range.style.cssText = 'min-width:0;flex:1;height:32px;margin:0;cursor:pointer;';
+    range.style.cssText = 'min-width:0;flex:1;height:24px;margin:0;cursor:pointer;';
     const number = document.createElement('span');
     number.style.cssText = 'width:5ch;text-align:right;font-variant-numeric:tabular-nums;';
-    const label = document.createTextNode('');
+    function handle(path, title) {
+      const grip = document.createElement('span');
+      grip.style.cssText = 'display:grid;place-items:center;width:24px;height:24px;';
+      grip.title = title + ' · Drag to move controls';
+      grip.setAttribute('aria-hidden', 'true');
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.style.cssText = 'width:18px;height:18px;fill:currentColor;pointer-events:none;';
+      const shape = document.createElementNS(ns, 'path');
+      shape.setAttribute('d', path);
+      svg.append(shape);
+      grip.append(svg);
+      return grip;
+    }
+    const sun = handle('M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12 M11 1h2v4h-2z M11 19h2v4h-2z ' +
+      'M1 11h4v2H1z M19 11h4v2h-4z M4 3l3 3-1 1-3-3z M17 18l1-1 3 3-1 1z ' +
+      'M3 20l3-3 1 1-3 3z M17 6l3-3 1 1-3 3z', 'Brightness');
+    const moon = handle('M14 2a10 10 0 1 0 8 14A9 9 0 0 1 14 2Z', 'Night');
+    number.title = 'Drag to move controls';
     const night = range.cloneNode();
     night.removeAttribute('aria-keyshortcuts');
     night.setAttribute('aria-label', 'Night, blue remaining');
     night.title = 'Left reduces blue, right restores blue';
     const blueNumber = number.cloneNode();
-    box.append(label, range, number, 'Night', night, blueNumber);
+    box.append(sun, range, number, moon, night, blueNumber);
     const hint = document.createElement('div');
     hint.setAttribute('role', 'status');
     hint.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);' +
       'font:16px/1.5 system-ui;text-align:center;color:white;background:black;padding:8px 14px;' +
       'width:max-content;max-width:85%;border-radius:8px;pointer-events:none;display:none;';
-    root.append(shade, box, hint);
+    host.attachShadow({ mode: 'closed' }).append(shade);
+    root.append(box, hint);
     let hintTimer;
     function dismiss() {
       clearTimeout(hintTimer);
@@ -128,8 +160,9 @@
       night.value = String(blue);
       night.setAttribute('aria-valuetext', blue + '% blue remaining');
       blueNumber.textContent = blue + '%';
-      label.data = whole ? 'Page' : 'Player';
-      range.setAttribute('aria-label', label.data + ' brightness');
+      const label = whole ? 'Page brightness' : 'Player brightness';
+      sun.title = label + ' · Drag to move controls';
+      range.setAttribute('aria-label', label);
       shade.style.opacity = String((100 - level) / 100);
       range.value = String(level);
       range.setAttribute('aria-valuetext', level === 0 ? '0%, black' : level + '%');
@@ -151,19 +184,71 @@
       box.style.pointerEvents = 'auto';
       if (!dragging) timer = setTimeout(hide, 1700);
     }
-    function move(e) {
-      if (!e.isTrusted) return;
-      if (level < 100 || blue < 100 || dragging || e.composedPath().includes(box)) return reveal();
-      const rect = host.getBoundingClientRect();
-      if (e.clientY - rect.top <= Math.max(64, rect.height * .22) &&
-          Math.abs(e.clientX - rect.left - rect.width / 2) <= Math.min(175, rect.width / 2)) reveal();
+    // Percentages of available travel keep the same edge anchors after resize.
+    let grab = null;
+    // Fullscreen gets a temporary position. Never overwrite the watch-page location.
+    const fullscreen = !!document.fullscreenElement;
+    let corner = { x: 1, y: 0 };
+    function place() {
+      const point = fullscreen ? corner : position;
+      const x = point.x * 100, y = point.y * 100;
+      box.style.left = x + '%';
+      box.style.top = y + '%';
+      box.style.transform = 'translate(' + -x + '%, ' + -y + '%)';
     }
-    on(parent, 'pointermove', move, true);
-    on(parent, 'pointerenter', move);
-    on(box, 'pointerdown', () => { dragging = true; reveal(); });
-    for (const type of ['pointerup', 'pointercancel', 'blur']) {
-      on(window, type, () => { if (dragging) { dragging = false; save(); reveal(); } }, true);
+    place();
+    on(window, 'pointermove', e => {
+      if (!e.isTrusted || !chrome.runtime?.id) return;
+      if (grab && grab.id === e.pointerId) {
+        const bounds = controls.getBoundingClientRect();
+        const fraction = (v, span) => Math.min(1, Math.max(0, v / Math.max(1, span)));
+        const next = {
+          x: fraction(e.clientX - bounds.left - grab.dx, bounds.width - box.offsetWidth),
+          y: fraction(e.clientY - bounds.top - grab.dy, bounds.height - box.offsetHeight),
+        };
+        if (fullscreen) corner = next;
+        else {
+          position = next;
+          positionChanged = true;
+        }
+        place();
+        return;
+      }
+      if (dragging || e.buttons || e.pointerType === 'touch') return;
+      // Hidden controls are click-through. Only the exact panel rectangle wakes them.
+      const r = box.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX < r.right &&
+          e.clientY >= r.top && e.clientY < r.bottom) reveal();
+    }, true);
+    on(box, 'pointerleave', () => {
+      if (dragging || root.activeElement || box.style.opacity !== '1') return;
+      clearTimeout(timer);
+      timer = setTimeout(hide, 350);
+    });
+    on(box, 'pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      dragging = true;
+      reveal();
+      if (e.target === range || e.target === night) return;
+      e.preventDefault();
+      const r = box.getBoundingClientRect();
+      grab = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+      box.setPointerCapture(e.pointerId);
+      box.style.cursor = 'grabbing';
+    });
+    function finish(e) {
+      if (!dragging || (grab && e.pointerId != null && grab.id !== e.pointerId)) return;
+      if (grab) {
+        grab = null;
+        box.style.cursor = 'grab';
+        if (!fullscreen) chrome.storage.local.set({ [POSITION]: position }).catch(() => {});
+      }
+      dragging = false;
+      save();
+      reveal();
     }
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) on(window, type, finish, true);
+    on(window, 'blur', finish);
     for (const type of ['click', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup',
       'touchstart', 'touchend', 'input', 'change']) on(box, type, e => e.stopPropagation());
     on(range, 'input', e => {
@@ -231,10 +316,12 @@
     on(window, 'keyup', keys, true);
     paint();
     parent.append(tint, host);
-    return { player, host, tint, paint, reveal, notify, remove() {
+    (document.fullscreenElement || document.documentElement).append(controls);
+    return { player, host, tint, controls, fullscreen, place, paint, reveal, notify, remove() {
       dismiss();
       clearTimeout(timer);
       scope.abort();
+      controls.remove();
       tint.remove();
       host.remove();
     } };
@@ -258,7 +345,8 @@
     // YouTube can fullscreen a wrapper wider than #movie_player, including black bars.
     if (full && (full === video || !full.contains(video))) return unmount();
     const parent = full || (whole ? document.documentElement : player);
-    if (panel?.player === player && panel.host.parentNode === parent && panel.tint.parentNode === parent &&
+    if (panel?.player === player && panel.fullscreen === !!full && panel.host.parentNode === parent && panel.tint.parentNode === parent &&
+        panel.controls.parentNode === (full || document.documentElement) &&
         panel.host.style.position === (full || whole ? 'fixed' : 'absolute')) return;
     unmount();
     panel = mount(player, parent);
@@ -293,6 +381,10 @@
   }
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
+    if (POSITION in changes) {
+      positionChanged = true;
+      restorePosition(changes[POSITION].newValue);
+    }
     if (!bluePending && BLUE in changes) {
       blueChanged = true;
       blue = clamp(changes[BLUE].newValue);
@@ -310,7 +402,8 @@
       receive(changes[KEY].newValue);
     }
   });
-  chrome.storage.local.get([KEY, PAGE, LAST, BLUE]).then(data => {
+  chrome.storage.local.get([KEY, PAGE, LAST, BLUE, POSITION]).then(data => {
+    if (!positionChanged) restorePosition(data[POSITION]);
     if (!blueChanged) {
       blue = clamp(data[BLUE]);
       panel?.paint();

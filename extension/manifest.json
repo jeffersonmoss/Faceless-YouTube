@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Faceless",
-  "version": "2.3.2",
+  "version": "2.3.3",
   "minimum_chrome_version": "121",
   "description": "Replace solo YouTube presenters with earlier footage and dim the player or whole page. Audio continues. No clips saved to disk.",
   "permissions": [
