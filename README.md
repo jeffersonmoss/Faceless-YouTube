@@ -33,7 +33,9 @@ Chrome also documents [how to load an unpacked extension](https://developer.chro
 
 When your TV or monitor is too bright at its lowest setting, you can shade the video or the whole YouTube watch page. This works even when presenter replacement is off. The first time you install Faceless, the player starts at normal brightness.
 
-**Night** sits just below the Player or Page brightness slider. Move the pointer near the top center of the video (or the page in Page mode) to reveal both sliders. On Windows press **Alt+Shift+D**, then **Tab** to reach Night. On Mac use **Option+Shift+D**, then **Tab**. Use the left and right arrows to adjust.
+The brightness slider has a white track and a gray thumb. The controls and shortcut hint dim with the picture down to 30% brightness. Even at full black, moving the pointer over the dimmed area reveals the controls.
+
+**Night** sits just below brightness. Its track changes from blue at 100% to orange at 0% as you slide left. Move the pointer near the top center of the video (or the page in Page mode) to reveal both sliders. On Windows press **Alt+Shift+D**, then **Tab** to reach Night. On Mac use **Option+Shift+D**, then **Tab**. Use the left and right arrows to adjust.
 
 - **Slide left** for less blue. At 0%, blue is off.
 - **Slide right** for more blue. At 100% (the default), colors are unchanged.

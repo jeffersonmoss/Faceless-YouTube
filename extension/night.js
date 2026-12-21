@@ -55,6 +55,22 @@
     tint.setAttribute('aria-hidden', 'true');
     tint.style.cssText = host.style.cssText + 'isolation:auto;mix-blend-mode:multiply;';
     const root = host.attachShadow({ mode: 'open' });
+    const tracks = new CSSStyleSheet();
+    tracks.replaceSync(`
+      @media (forced-colors: none) {
+        input[type=range] { appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-runnable-track {
+          height: 6px; border-radius: 3px; background: var(--track, white);
+        }
+        input[type=range]::-webkit-slider-thumb {
+          appearance: none; width: 16px; height: 16px; margin-top: -5px;
+          border-radius: 50%; background: gray; border: 1px solid black;
+          box-shadow: 0 0 0 1px white;
+        }
+        input[type=range]:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+      }
+    `);
+    root.adoptedStyleSheets = [tracks];
     const shade = document.createElement('div');
     shade.setAttribute('aria-hidden', 'true');
     shade.style.cssText = 'position:absolute;inset:0;background:#000;pointer-events:none;';
@@ -104,6 +120,11 @@
       if (level === 0 || level === 100) dismiss();
       tint.style.display = blue === 100 || level === 0 ? 'none' : 'block';
       tint.style.backgroundColor = 'rgb(255 255 ' + Math.round(255 * blue / 100) + ')';
+      // Night reports blue remaining. Change the entire track as the thumb moves.
+      night.style.setProperty('--track', 'color-mix(in srgb, dodgerblue ' + blue + '%, orange)');
+      // Keep the controls readable even when the content is completely black.
+      const intensity = Math.max(0.30, level / 100);
+      box.style.filter = hint.style.filter = 'brightness(' + intensity + ')';
       night.value = String(blue);
       night.setAttribute('aria-valuetext', blue + '% blue remaining');
       blueNumber.textContent = blue + '%';
